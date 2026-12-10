@@ -36,7 +36,7 @@ git clone https://github.com/hans-naert/xARM7.git ~/XARM7
 cd ~/XARM7
 code .                  # opens the repo in VS Code via the WSL extension
 docker compose build
-docker compose run --rm xarm7-ctl planner
+docker compose run --rm --name xarm7-ctl xarm7-ctl planner
 ```
 
 This must be done inside WSL2 because RViz requires the WSLg display socket, the Linux container expects `LF` line endings and Linux file permissions, and `colcon` builds are much faster on the Linux filesystem.
@@ -102,7 +102,7 @@ the current Humble image uses MoveIt 2.5.10.
 You can create or import your own packages in the `packages/` directory. These packages will be built inside `overlay_ws` in the docker container. Build them inside the container on initial use and afterwards every time you add a new package. The result is kept for the next container:
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 source /opt/ros/humble/setup.bash
 source /home/ubuntu/ros2_ws/install/setup.bash
 cd /home/ubuntu/overlay_ws
@@ -124,7 +124,7 @@ Do not import `moveit2_tutorials.repos`. That clones MoveIt from source and rebu
 `tutorials/` is mounted into the same `overlay_ws` as `packages/`. Build it once inside the container, and again when you add a tutorial package. C++ edits need another build. The result is kept for the next container:
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 source /opt/ros/humble/setup.bash
 source /home/ubuntu/ros2_ws/install/setup.bash
 cd /home/ubuntu/overlay_ws
@@ -148,8 +148,12 @@ You can choose the appplications that are launched in the container
 
 ### 1. MoveIt Planner
 ```
-docker compose run --rm xarm7-ctl planner
+docker compose run --rm --name xarm7-ctl xarm7-ctl planner
 ```
+
+The `--name` option gives this one-off container a predictable name for
+`docker exec`. Only one container can use that name at a time; stop the
+existing named container before starting another.
 
 Without an ip address after the planner parameter creates a simulator. It launches:
 
@@ -160,13 +164,13 @@ Without an ip address after the planner parameter creates a simulator. It launch
 To connect to a physical xArm7:
 
 ```bash
-docker compose run --rm xarm7-ctl planner <robot_ip>
+docker compose run --rm --name xarm7-ctl xarm7-ctl planner <robot_ip>
 ```
 
 For example:
 
 ```bash
-docker compose run --rm xarm7-ctl planner 192.168.1.237
+docker compose run --rm --name xarm7-ctl xarm7-ctl planner 192.168.1.237
 ```
 
 The computer running Docker must be able to reach the robot over the network.
@@ -177,7 +181,7 @@ ping 192.168.1.237
 
 ### 2. MoveIt Servo
 ```
-docker compose run --rm xarm7-ctl servo
+docker compose run --rm --name xarm7-ctl xarm7-ctl servo
 ```
 
 Without an IP address, this starts a simulation. It launches:
@@ -186,16 +190,29 @@ Without an IP address, this starts a simulation. It launches:
 * **MoveIt Servo** - Streams Cartesian velocity to the arm
 * **ros2_control** - Robot controller interface
 
+Servo uses the G2 gripper model configured in `entrypoint.sh`. The image applies
+[`patches/xarm-servo-gripper-version.patch`](patches/xarm-servo-gripper-version.patch)
+to forward that choice to the Servo launch files. Rebuild the image after
+changing the patch or entrypoint:
+
+```bash
+docker compose build xarm7-ctl
+```
+
+In simulation, the gripper uses a separate trajectory controller. For a real
+gripper, use the xArm driver's gripper interface rather than the simulated
+trajectory controller.
+
 To connect to a physical xArm7:
 
 ```bash
-docker compose run --rm xarm7-ctl servo <robot_ip>
+docker compose run --rm --name xarm7-ctl xarm7-ctl servo <robot_ip>
 ```
 
 For example:
 
 ```bash
-docker compose run --rm xarm7-ctl servo 192.168.1.237
+docker compose run --rm --name xarm7-ctl xarm7-ctl servo 192.168.1.237
 ```
 
 The computer running Docker must be able to reach the robot over the network.
@@ -206,7 +223,7 @@ ping 192.168.1.237
 In a second shell inside that container, hold a key to jog the arm:
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 source /opt/ros/humble/setup.bash
 source /home/ubuntu/ros2_ws/install/setup.bash
 python3 /home/ubuntu/src/keypad_ctrl.py
@@ -224,14 +241,14 @@ python3 /home/ubuntu/src/keypad_ctrl.py
 To start a ROS-configured Bash shell in a **new** container:
 
 ```bash
-docker compose run --rm xarm7-ctl bash
+docker compose run --rm --name xarm7-ctl xarm7-ctl bash
 ```
 
 ### 4. Attach shell to running container
 You can also open a new shell in an **already running** container:
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 
 # Source ROS inside the new shell
 source /opt/ros/humble/setup.bash
@@ -271,7 +288,7 @@ ros2 run keypad_ctrl keypad_ctrl
 Open a terminal inside the container:
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 ```
 
 Then send a joint trajectory goal:
@@ -294,6 +311,28 @@ ros2 action send_goal /xarm7_traj_controller/follow_joint_trajectory \
   }"
 ```
 
+For the simulated xArm gripper, send a separate trajectory after the arm goal
+completes. This requires the gripper to be enabled and
+`xarm_gripper_traj_controller` to be active:
+
+```bash
+ros2 action send_goal /xarm_gripper_traj_controller/follow_joint_trajectory \
+  control_msgs/action/FollowJointTrajectory \
+  "{
+    trajectory: {
+      joint_names: [drive_joint],
+      points: [
+        { positions: [0.3], time_from_start: { sec: 2 } },
+        { positions: [0.0], time_from_start: { sec: 4 } }
+      ]
+    }
+  }"
+```
+
+The gripper's configured `drive_joint` range is 0.0 to 0.85 radians. Increase
+`time_from_start` to allow more time for each movement. These commands bypass
+MoveIt collision planning; test in simulation before using a physical robot.
+
 ### Method 4: Python Script
 
 Python scripts can use ROS 2 and the xArm planner services to plan and execute robot motions.
@@ -308,7 +347,7 @@ If you built the overlay in the shell you are using, load it. It was not on the 
 source /home/ubuntu/overlay_ws/install/setup.bash
 ```
 
-A later `docker compose run --rm xarm7-ctl bash` sources the overlay for you.
+A later `docker compose run --rm --name xarm7-ctl xarm7-ctl bash` sources the overlay for you.
 
 Each tutorial page has a "Running the Code" section with the exact launch line. The Humble pages are at [moveit.picknik.ai/humble](https://moveit.picknik.ai/humble/index.html). The same text is in the clone, for example `tutorials/moveit2_tutorials/doc/examples/move_group_interface/move_group_interface_tutorial.rst`.
 
@@ -332,7 +371,7 @@ ros2 launch moveit2_tutorials move_group.launch.py
 ```
 
 ```bash
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 source /opt/ros/humble/setup.bash
 source /home/ubuntu/ros2_ws/install/setup.bash
 source /home/ubuntu/overlay_ws/install/setup.bash
@@ -345,7 +384,7 @@ ros2 launch moveit2_tutorials move_group_interface_tutorial.launch.py
 
 ```bash
 # Enter an already running container
-docker exec -it hn-xarm7-sim-xarm7-ctl-run-<id> bash
+docker exec -it xarm7-ctl bash
 
 # List available topics
 ros2 topic list

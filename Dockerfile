@@ -57,6 +57,11 @@ RUN git -C src/xarm_ros2 apply --check /tmp/xarm-planner-velocity-scale.patch \
     && source install/setup.bash \
     && colcon build --symlink-install --packages-select xarm_planner
 
+# Servo launch files are symlinked into the install space.
+COPY patches/xarm-servo-gripper-version.patch /tmp/xarm-servo-gripper-version.patch
+RUN git -C src/xarm_ros2 apply --check /tmp/xarm-servo-gripper-version.patch \
+    && git -C src/xarm_ros2 apply /tmp/xarm-servo-gripper-version.patch
+
 # Step 3: copy config files (changes here trigger a fast rebuild)
 COPY cyclonedds.xml entrypoint.sh /
 # Strip Windows CRLF line endings as a safety net (Git autocrlf on Windows).

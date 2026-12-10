@@ -1,0 +1,44 @@
+Subject: [PATCH] xarm_moveit_servo: forward gripper version to robot model
+
+The Servo launches accept add_gripper but do not pass gripper_version to
+MoveItConfigsBuilder, so the robot model always uses its G1 default.
+Preserve that default while allowing the caller to select G2.
+
+diff --git a/xarm_moveit_servo/launch/_robot_moveit_servo_fake.launch.py b/xarm_moveit_servo/launch/_robot_moveit_servo_fake.launch.py
+--- a/xarm_moveit_servo/launch/_robot_moveit_servo_fake.launch.py
++++ b/xarm_moveit_servo/launch/_robot_moveit_servo_fake.launch.py
+@@ -43,6 +43,7 @@ def launch_setup(context, *args, **kwargs):
+     mesh_suffix = LaunchConfiguration('mesh_suffix', default='stl')
+     kinematics_suffix = LaunchConfiguration('kinematics_suffix', default='')
+     ros2_control_plugin = LaunchConfiguration('ros2_control_plugin', default='uf_robot_hardware/UFRobotFakeSystemHardware')
++    gripper_version = LaunchConfiguration('gripper_version', default='G1')
+ 
+     add_gripper = LaunchConfiguration('add_gripper', default=False)
+     add_vacuum_gripper = LaunchConfiguration('add_vacuum_gripper', default=False)
+@@ -104,6 +105,7 @@ def launch_setup(context, *args, **kwargs):
+         kinematics_suffix=kinematics_suffix,
+         ros2_control_plugin=ros2_control_plugin,
+         ros2_control_params=ros2_control_params,
++        gripper_version=gripper_version,
+         add_gripper=add_gripper,
+         add_vacuum_gripper=add_vacuum_gripper,
+         add_bio_gripper=add_bio_gripper,
+diff --git a/xarm_moveit_servo/launch/_robot_moveit_servo_realmove.launch.py b/xarm_moveit_servo/launch/_robot_moveit_servo_realmove.launch.py
+--- a/xarm_moveit_servo/launch/_robot_moveit_servo_realmove.launch.py
++++ b/xarm_moveit_servo/launch/_robot_moveit_servo_realmove.launch.py
+@@ -43,6 +43,7 @@ def launch_setup(context, *args, **kwargs):
+     mesh_suffix = LaunchConfiguration('mesh_suffix', default='stl')
+     kinematics_suffix = LaunchConfiguration('kinematics_suffix', default='')
+     ros2_control_plugin = LaunchConfiguration('ros2_control_plugin', default='uf_robot_hardware/UFRobotFakeSystemHardware')
++    gripper_version = LaunchConfiguration('gripper_version', default='G1')
+ 
+     add_gripper = LaunchConfiguration('add_gripper', default=False)
+     add_vacuum_gripper = LaunchConfiguration('add_vacuum_gripper', default=False)
+@@ -104,6 +105,7 @@ def launch_setup(context, *args, **kwargs):
+         kinematics_suffix=kinematics_suffix,
+         ros2_control_plugin=ros2_control_plugin,
+         ros2_control_params=ros2_control_params,
++        gripper_version=gripper_version,
+         add_gripper=add_gripper,
+         add_vacuum_gripper=add_vacuum_gripper,
+         add_bio_gripper=add_bio_gripper,
