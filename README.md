@@ -273,7 +273,7 @@ ros2 run keypad_ctrl keypad_ctrl
    * Click **"Plan"** to preview the trajectory
    * Click **"Execute"** to move the robot
 
-### Method 3: Command Line (ros2 action)
+### Method 3: Command Line (ROS 2 actions and services)
 
 Open a terminal inside the container:
 
@@ -297,9 +297,13 @@ ros2 action send_goal /xarm7_traj_controller/follow_joint_trajectory \
   }"
 ```
 
-For the simulated xArm gripper, send a separate trajectory after the arm goal
-completes. This requires the gripper to be enabled and
-`xarm_gripper_traj_controller` to be active:
+The gripper uses different ROS actions in simulation and on the physical robot.
+Use the trajectory controller below in simulation and the driver's action below
+for the real gripper. Sending a goal to the wrong action can leave the command
+waiting for an action server.
+
+For the simulated xArm gripper, ensure `xarm_gripper_traj_controller` is active,
+then send a trajectory:
 
 ```bash
 ros2 action send_goal /xarm_gripper_traj_controller/follow_joint_trajectory \
@@ -315,9 +319,61 @@ ros2 action send_goal /xarm_gripper_traj_controller/follow_joint_trajectory \
   }"
 ```
 
-The gripper's configured `drive_joint` range is 0.0 to 0.85 radians. Increase
-`time_from_start` to allow more time for each movement. These commands bypass
-MoveIt collision planning; test in simulation before using a physical robot.
+This moves the simulated `drive_joint` to 0.3 radians and back to 0.0. Use
+`ros2 control list_controllers` to check the controller status.
+
+For the physical xArm gripper, use the driver's `GripperCommand` action. First
+check that the driver is connected and the action has a server:
+
+```bash
+ros2 action info /xarm_gripper/gripper_action
+```
+
+With the gripper's workspace clear, send the first goal:
+
+```bash
+ros2 action send_goal /xarm_gripper/gripper_action \
+  control_msgs/action/GripperCommand \
+  "{command: {position: 0.3, max_effort: 0.0}}"
+```
+
+Wait until the physical movement has finished before sending the second goal:
+
+```bash
+ros2 action send_goal /xarm_gripper/gripper_action \
+  control_msgs/action/GripperCommand \
+  "{command: {position: 0.0, max_effort: 0.0}}"
+```
+
+The action position is a virtual joint angle in radians: 0.0 is fully open and
+0.85 is approximately fully closed. These goals do not specify movement timing
+and bypass MoveIt collision planning. The driver may report `SUCCEEDED` without
+confirming the target was reached, and does not set `reached_goal`; check the
+physical movement and driver logs.
+
+To plan a straight-line movement to a Cartesian pose instead, start in planner
+mode and call the straight-line planning service:
+
+```bash
+ros2 service call /xarm_straight_plan xarm_msgs/srv/PlanSingleStraight \
+  "{target: {
+    position: {x: 0.4, y: 0.3, z: 0.5},
+    orientation: {x: 1.0, y: 0.0, z: 0.0, w: 0.0}
+  }}"
+```
+
+Coordinates are in metres relative to the planning frame. The quaternion
+specifies the target orientation; check in RViz whether it makes your holder
+vertical. To keep it vertical throughout the movement, it must already have
+that orientation at the start. The planner can report success for a partial
+path, so test in simulation and check the planned result and planner logs.
+
+Only if planning reports `success: true` and the result is suitable, execute
+the plan:
+
+```bash
+ros2 service call /xarm_exec_plan xarm_msgs/srv/PlanExec "{wait: true}"
+```
 
 ### Method 4: Python Script
 
