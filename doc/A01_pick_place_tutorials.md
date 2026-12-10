@@ -50,13 +50,10 @@ state changes without moving the arm.
    docker compose exec xarm7-ctl bash
    ```
 
-4. In the container shell in terminal 2, source the workspaces and launch the
-   tutorial:
+4. In the container shell in terminal 2, launch the tutorial (the workspaces
+   are sourced automatically):
 
    ```bash
-   source /opt/ros/humble/setup.bash
-   source /home/ubuntu/ros2_ws/install/setup.bash
-   source /home/ubuntu/overlay_ws/install/setup.bash
    ros2 launch moveit2_tutorials planning_scene_ros_api_tutorial.launch.py
    ```
 
@@ -86,13 +83,9 @@ detaches and removes the objects.
    docker compose exec xarm7-ctl bash
    ```
 
-4. In the container shell in terminal 2, source the workspaces and launch the
-   tutorial:
+4. In the container shell in terminal 2, launch the tutorial:
 
    ```bash
-   source /opt/ros/humble/setup.bash
-   source /home/ubuntu/ros2_ws/install/setup.bash
-   source /home/ubuntu/overlay_ws/install/setup.bash
    ros2 launch moveit2_tutorials move_group_interface_tutorial.launch.py
    ```
 
@@ -122,13 +115,9 @@ object, transports it, places and detaches it, retreats, and returns home.
    docker compose exec xarm7-ctl bash
    ```
 
-4. In the container shell in terminal 2, source the workspaces and launch the
-   pick-and-place task:
+4. In the container shell in terminal 2, launch the pick-and-place task:
 
    ```bash
-   source /opt/ros/humble/setup.bash
-   source /home/ubuntu/ros2_ws/install/setup.bash
-   source /home/ubuntu/overlay_ws/install/setup.bash
    ros2 launch moveit2_tutorials pick_place_demo.launch.py
    ```
 

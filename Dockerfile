@@ -67,4 +67,12 @@ COPY cyclonedds.xml entrypoint.sh /
 # Strip Windows CRLF line endings as a safety net (Git autocrlf on Windows).
 RUN sed -i 's/\r$//' /entrypoint.sh && chmod +x /entrypoint.sh
 
+# Interactive shells opened with docker exec do not run the entrypoint.
+RUN printf '%s\n' \
+    'source /opt/ros/humble/setup.bash' \
+    'source /home/ubuntu/ros2_ws/install/setup.bash' \
+    'if [ -f /home/ubuntu/overlay_ws/install/setup.bash ]; then' \
+    '    source /home/ubuntu/overlay_ws/install/setup.bash' \
+    'fi' >> /etc/bash.bashrc
+
 ENTRYPOINT ["/entrypoint.sh"]

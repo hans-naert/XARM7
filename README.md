@@ -103,8 +103,6 @@ You can create or import your own packages in the `packages/` directory. These p
 
 ```bash
 docker exec -it xarm7-ctl bash
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
 cd /home/ubuntu/overlay_ws
 colcon build --symlink-install
 source install/setup.bash
@@ -125,8 +123,6 @@ Do not import `moveit2_tutorials.repos`. That clones MoveIt from source and rebu
 
 ```bash
 docker exec -it xarm7-ctl bash
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
 cd /home/ubuntu/overlay_ws
 colcon build --symlink-install
 source install/setup.bash
@@ -224,8 +220,6 @@ In a second shell inside that container, hold a key to jog the arm:
 
 ```bash
 docker exec -it xarm7-ctl bash
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
 python3 /home/ubuntu/src/keypad_ctrl.py
 ```
 
@@ -246,16 +240,12 @@ docker compose run --rm --name xarm7-ctl xarm7-ctl bash
 
 ### 4. Attach shell to running container
 You can also open a new shell in an **already running** container:
+Interactive Bash shells automatically source ROS, the xArm workspace, and the
+overlay if it has been built. Rebuild the image and start a new container after
+updating the Dockerfile. Non-interactive shells do not use Bash startup files.
 
 ```bash
 docker exec -it xarm7-ctl bash
-
-# Source ROS inside the new shell
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
-
-# Optionally source your custom packages
-source /home/ubuntu/overlay_ws/install/setup.bash
 
 # Launch your python script (Example - requires moveit planner)
 python3 /home/ubuntu/src/simple_move.py
@@ -294,10 +284,6 @@ docker exec -it xarm7-ctl bash
 Then send a joint trajectory goal:
 
 ```bash
-# Source the workspace
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
-
 # Move to a specific joint configuration (7 joints, in radians)
 ros2 action send_goal /xarm7_traj_controller/follow_joint_trajectory \
   control_msgs/action/FollowJointTrajectory \
@@ -372,13 +358,10 @@ ros2 launch moveit2_tutorials move_group.launch.py
 
 ```bash
 docker exec -it xarm7-ctl bash
-source /opt/ros/humble/setup.bash
-source /home/ubuntu/ros2_ws/install/setup.bash
-source /home/ubuntu/overlay_ws/install/setup.bash
 ros2 launch moveit2_tutorials move_group_interface_tutorial.launch.py
 ```
 
-`docker exec` does not run the entrypoint, so that second shell needs all three `source` lines. On the host, run `xhost +local:docker` first if RViz reports that it cannot connect to the display.
+The interactive shell sources the available workspaces automatically. On the host, run `xhost +local:docker` first if RViz reports that it cannot connect to the display.
 
 ## Useful Commands
 
